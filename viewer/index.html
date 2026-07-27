@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>360° 3D 뷰어 · ROADONE HD55</title>
+<style>
+  :root{ --bg:#0d0f14; --panel:rgba(20,24,32,.82); --line:#2a3140;
+    --text:#eef1f7; --muted:#9aa3b5; --accent:#6b8afd; --accent2:#a06bfd; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:
+    radial-gradient(130% 130% at 50% -10%,#1a2030 0%,#0d0f14 55%);
+    color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",
+    "Apple SD Gothic Neo","Malgun Gothic",Roboto,Arial,sans-serif;overflow:hidden;
+    user-select:none;touch-action:none}
+  #app{height:100vh;display:flex;flex-direction:column}
+
+  header{padding:16px 20px 8px;text-align:center}
+  header h1{margin:0;font-size:16px;letter-spacing:.3px;display:inline-flex;align-items:center;gap:9px}
+  header .dot{width:9px;height:9px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 10px var(--accent)}
+  header p{margin:5px 0 0;font-size:11.5px;color:var(--muted)}
+
+  #stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;cursor:grab}
+  #stage.drag{cursor:grabbing}
+  #viewport{position:relative;transition:transform .12s ease-out;will-change:transform}
+  #frame{display:block;max-width:min(92vw,760px);width:100%;height:auto;pointer-events:none;
+    filter:drop-shadow(0 24px 40px rgba(0,0,0,.45))}
+  /* 회전 힌트 */
+  #hint{position:absolute;bottom:14%;left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);
+    background:rgba(0,0,0,.35);padding:7px 14px;border-radius:20px;backdrop-filter:blur(4px);
+    animation:pulse 2s ease-in-out infinite;pointer-events:none}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+  #hint.hide{display:none}
+
+  /* 로딩 */
+  #loader{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:var(--bg);z-index:20;gap:16px}
+  .ring{width:52px;height:52px;border:4px solid #232a38;border-top-color:var(--accent);
+    border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #loader .bar{width:200px;height:5px;background:#232a38;border-radius:5px;overflow:hidden}
+  #loader .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .1s}
+  #loader p{font-size:12.5px;color:var(--muted);margin:0}
+
+  /* 컨트롤 바 */
+  #bar{position:relative;padding:12px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+  .ctl{background:var(--panel);border:1px solid var(--line);color:var(--text);
+    border-radius:11px;padding:10px 16px;font-size:12.5px;cursor:pointer;display:inline-flex;
+    align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.15s;font-weight:500}
+  .ctl:hover{border-color:var(--accent)}
+  .ctl.on{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}
+  .ctl svg{width:15px;height:15px}
+  #scrubWrap{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);
+    width:min(70vw,420px);display:flex;align-items:center;gap:10px}
+  #scrub{-webkit-appearance:none;flex:1;height:4px;border-radius:4px;background:#2a3141;outline:none}
+  #scrub::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+    background:var(--accent);border:2px solid #0d0f14;cursor:pointer}
+  #angle{font-size:11px;color:var(--muted);min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+
+  footer{text-align:center;font-size:10.5px;color:#5b6373;padding:0 0 8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><span class="dot"></span> 360° 3D 뷰어</h1>
+    <p>ROADONE HD55 · 동영상으로 만든 인터랙티브 회전 뷰 — 좌우로 드래그하세요</p>
+  </header>
+
+  <div id="stage">
+    <div id="viewport"><img id="frame" alt="360 view" /></div>
+    <div id="hint">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg>
+      드래그해서 돌려보기
+    </div>
+    <div id="scrubWrap">
+      <input type="range" id="scrub" min="0" max="119" value="0" />
+      <span id="angle">0°</span>
+    </div>
+    <div id="loader">
+      <div class="ring"></div>
+      <div class="bar"><i id="progBar"></i></div>
+      <p id="progTxt">프레임 불러오는 중… 0%</p>
+    </div>
+  </div>
+
+  <div id="bar">
+    <button class="ctl" id="spinBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/></svg>
+      자동 회전
+    </button>
+    <button class="ctl" id="dirBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3l4 4-4 4"/><path d="M21 7H3"/></svg>
+      방향 전환
+    </button>
+    <button class="ctl" id="zoomIn">＋ 확대</button>
+    <button class="ctl" id="zoomOut">－ 축소</button>
+    <button class="ctl" id="resetBtn">초기화</button>
+  </div>
+  <footer>드래그=회전 · 휠=줌 · 슬라이더=각도 이동 · 원본 영상 프레임 기반</footer>
+</div>
+
+<script>
+const FRAME_COUNT = 120;
+const PATH = i => `frames/frame_${String(i).padStart(3,'0')}.jpg`;
+const imgs = [];
+let cur = 0, zoom = 1, dir = 1, spinning = false;
+
+const frameEl = document.getElementById('frame');
+const viewport = document.getElementById('viewport');
+const stage = document.getElementById('stage');
+const hint = document.getElementById('hint');
+const scrub = document.getElementById('scrub');
+const angleEl = document.getElementById('angle');
+
+/* ---- preload ---- */
+let loaded = 0;
+function preload(){
+  for(let i=0;i<FRAME_COUNT;i++){
+    const im = new Image();
+    im.onload = im.onerror = () => {
+      loaded++;
+      const pct = Math.round(loaded/FRAME_COUNT*100);
+      document.getElementById('progBar').style.width = pct+'%';
+      document.getElementById('progTxt').textContent = `프레임 불러오는 중… ${pct}%`;
+      if(loaded===FRAME_COUNT) ready();
+    };
+    im.src = PATH(i);
+    imgs[i]=im;
+  }
+}
+function ready(){
+  document.getElementById('loader').style.display='none';
+  show(0);
+}
+
+function show(i){
+  cur = ((i % FRAME_COUNT)+FRAME_COUNT)%FRAME_COUNT;
+  frameEl.src = imgs[cur].src;
+  scrub.value = cur;
+  angleEl.textContent = Math.round(cur/FRAME_COUNT*360)+'°';
+}
+function applyZoom(){ viewport.style.transform = `scale(${zoom})`; }
+
+/* ---- drag to rotate ---- */
+let dragging=false, lastX=0, vel=0, hinted=false;
+const SENS = 0.35; // 픽셀당 프레임 감도
+
+function onDown(x){ dragging=true; lastX=x; vel=0; stage.classList.add('drag');
+  if(!hinted){ hint.classList.add('hide'); hinted=true; } spinning=false; syncSpinBtn(); }
+function onMove(x){
+  if(!dragging) return;
+  const dx = x-lastX; lastX=x;
+  const step = dx*SENS;
+  vel = step;
+  show(cur - step);   // 왼쪽 드래그→앞으로 회전
+}
+function onUp(){ dragging=false; stage.classList.remove('drag'); }
+
+stage.addEventListener('mousedown', e=>onDown(e.clientX));
+window.addEventListener('mousemove', e=>onMove(e.clientX));
+window.addEventListener('mouseup', onUp);
+stage.addEventListener('touchstart', e=>onDown(e.touches[0].clientX),{passive:true});
+stage.addEventListener('touchmove', e=>onMove(e.touches[0].clientX),{passive:true});
+stage.addEventListener('touchend', onUp);
+
+/* 관성 + 자동회전 루프 */
+let acc = 0;
+function loop(){
+  requestAnimationFrame(loop);
+  if(!dragging){
+    if(spinning){ acc += 0.35*dir; }
+    else if(Math.abs(vel)>0.15){ acc -= vel*0.9; vel*=0.92; } // 관성 감쇠
+    if(Math.abs(acc)>=1){
+      const s = Math.trunc(acc);
+      show(cur + (spinning? s : -s));
+      acc -= s;
+    }
+  }
+}
+loop();
+
+/* ---- zoom ---- */
+stage.addEventListener('wheel', e=>{ e.preventDefault();
+  zoom = Math.min(3, Math.max(1, zoom - e.deltaY*0.0015)); applyZoom(); },{passive:false});
+
+/* ---- controls ---- */
+function syncSpinBtn(){ document.getElementById('spinBtn').classList.toggle('on', spinning); }
+document.getElementById('spinBtn').onclick = ()=>{ spinning=!spinning; syncSpinBtn();
+  if(!hinted){hint.classList.add('hide');hinted=true;} };
+document.getElementById('dirBtn').onclick = ()=>{ dir*=-1; };
+document.getElementById('zoomIn').onclick = ()=>{ zoom=Math.min(3,zoom+0.25); applyZoom(); };
+document.getElementById('zoomOut').onclick = ()=>{ zoom=Math.max(1,zoom-0.25); applyZoom(); };
+document.getElementById('resetBtn').onclick = ()=>{ zoom=1; applyZoom(); spinning=false; syncSpinBtn(); show(0); };
+scrub.addEventListener('input', ()=>{ spinning=false; syncSpinBtn(); show(parseInt(scrub.value)); });
+
+preload();
+</script>
+</body>
+</html>

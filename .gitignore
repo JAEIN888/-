@@ -1,3 +1,6 @@
 node_modules/
 *.log
 .DS_Store
+raw_frames/
+scratch_frames/
+scratch_*/
