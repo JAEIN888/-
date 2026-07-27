@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Depth3D · 2D 이미지 고품질 3D 렌더링</title>
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#12151d; --panel2:#171b25; --line:#252b38;
+    --text:#e7ebf3; --muted:#8b94a7; --accent:#6b8afd; --accent2:#a06bfd;
+    --ok:#4ec38a; --radius:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",
+    "Malgun Gothic",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+  #app{display:flex;height:100vh;width:100vw}
+
+  /* ---- Sidebar ---- */
+  #panel{width:320px;min-width:320px;height:100%;background:var(--panel);
+    border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:5}
+  .brand{padding:18px 18px 14px;border-bottom:1px solid var(--line)}
+  .brand h1{margin:0;font-size:17px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
+  .brand .dot{width:9px;height:9px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 10px var(--accent)}
+  .brand p{margin:6px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5}
+  .scroll{overflow-y:auto;padding:14px 16px 22px;flex:1}
+  .scroll::-webkit-scrollbar{width:8px}
+  .scroll::-webkit-scrollbar-thumb{background:#2a3040;border-radius:8px}
+
+  .group{margin-bottom:20px}
+  .group>label.title{font-size:11px;text-transform:uppercase;letter-spacing:.8px;
+    color:var(--muted);display:block;margin-bottom:9px;font-weight:600}
+
+  .drop{border:1.5px dashed #33405c;border-radius:var(--radius);padding:22px 14px;
+    text-align:center;cursor:pointer;transition:.18s;background:var(--panel2)}
+  .drop:hover,.drop.hot{border-color:var(--accent);background:#151b2b}
+  .drop svg{opacity:.8;margin-bottom:6px}
+  .drop .big{font-size:12.5px;font-weight:600}
+  .drop .sub{font-size:11px;color:var(--muted);margin-top:3px}
+
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:11px 0}
+  .row label{font-size:12.5px;color:#cdd4e2}
+  .row .val{font-size:11.5px;color:var(--accent);font-variant-numeric:tabular-nums;min-width:42px;text-align:right}
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:4px;
+    background:#2a3141;outline:none;margin:8px 0 2px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;
+    border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid #0b0d12;box-shadow:0 0 0 1px var(--accent)}
+  .field{margin:12px 0}
+  .field>label{font-size:12.5px;color:#cdd4e2;display:block;margin-bottom:2px}
+
+  select,.btn{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    border-radius:9px;padding:9px 11px;font-size:12.5px;cursor:pointer}
+  select{margin-top:6px}
+  .btn{transition:.15s;font-weight:600;text-align:center}
+  .btn:hover{border-color:var(--accent);background:#1a2030}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.ghost{background:transparent}
+  .btn-row{display:flex;gap:8px}
+  .btn-row .btn{flex:1}
+
+  .toggle{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:12.5px;color:#cdd4e2;margin:9px 0}
+  .toggle input{display:none}
+  .toggle .sw{width:34px;height:19px;border-radius:19px;background:#2a3141;position:relative;transition:.18s;flex:none}
+  .toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;
+    background:#8b94a7;transition:.18s}
+  .toggle input:checked+.sw{background:var(--accent)}
+  .toggle input:checked+.sw::after{transform:translateX(15px);background:#fff}
+
+  .seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-top:6px}
+  .seg button{flex:1;background:transparent;border:none;color:var(--muted);padding:8px 4px;font-size:11.5px;cursor:pointer;transition:.15s}
+  .seg button.on{background:var(--accent);color:#fff;font-weight:600}
+
+  .hint{font-size:11px;color:var(--muted);line-height:1.55;margin-top:8px}
+
+  /* ---- Stage ---- */
+  #stage{flex:1;position:relative;background:radial-gradient(120% 120% at 50% 0%,#141826 0%,#0b0d12 60%)}
+  #canvas-wrap{position:absolute;inset:0}
+  canvas{display:block}
+  #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;pointer-events:none;color:var(--muted);gap:10px}
+  #empty .ic{font-size:46px;opacity:.35}
+  #empty h2{margin:0;font-size:15px;color:#c2cadb;font-weight:600}
+  #empty p{margin:0;font-size:12px}
+  #badge{position:absolute;left:16px;bottom:14px;font-size:11px;color:var(--muted);
+    background:rgba(0,0,0,.35);padding:6px 10px;border-radius:8px;backdrop-filter:blur(4px)}
+  #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(11,13,18,.72);z-index:9;backdrop-filter:blur(3px)}
+  #loading .box{text-align:center}
+  .spinner{width:34px;height:34px;border:3px solid #2a3141;border-top-color:var(--accent);
+    border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #loading p{font-size:12.5px;color:#c2cadb}
+
+  .mini{position:absolute;right:16px;top:16px;display:flex;gap:8px}
+  .mini button{width:38px;height:38px;border-radius:10px;background:rgba(18,21,29,.85);
+    border:1px solid var(--line);color:var(--text);cursor:pointer;font-size:15px;backdrop-filter:blur(4px)}
+  .mini button:hover{border-color:var(--accent)}
+  @media (max-width:760px){
+    #panel{position:absolute;left:0;top:0;transform:translateX(-100%);transition:.25s;box-shadow:6px 0 30px rgba(0,0,0,.5)}
+    #panel.open{transform:none}
+    #menuBtn{display:flex!important}
+  }
+  #menuBtn{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside id="panel">
+    <div class="brand">
+      <h1><span class="dot"></span> Depth3D Studio</h1>
+      <p>2D 이미지를 깊이(depth) 기반으로 입체화하는 실시간 3D 렌더러</p>
+    </div>
+    <div class="scroll">
+      <!-- 1. Upload -->
+      <div class="group">
+        <label class="title">1 · 이미지 불러오기</label>
+        <div class="drop" id="drop">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#6b8afd" stroke-width="1.6">
+            <path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M20 16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2"/></svg>
+          <div class="big">이미지를 드래그하거나 클릭</div>
+          <div class="sub">JPG · PNG · WebP</div>
+        </div>
+        <input type="file" id="file" accept="image/*" hidden />
+        <div class="field" style="margin-top:12px">
+          <label>깊이 맵 소스</label>
+          <div class="seg" id="depthMode">
+            <button data-m="auto" class="on">자동 추정</button>
+            <button data-m="upload">깊이맵 업로드</button>
+          </div>
+        </div>
+        <div id="depthUploadRow" style="display:none">
+          <button class="btn" id="depthUploadBtn">깊이맵 이미지 선택 (흰색=가까움)</button>
+          <input type="file" id="depthFile" accept="image/*" hidden />
+          <div class="hint">별도 깊이맵(밝을수록 가까움)이 있으면 훨씬 정확한 입체가 됩니다.</div>
+        </div>
+      </div>
+
+      <!-- 2. Depth shaping -->
+      <div class="group">
+        <label class="title">2 · 입체감 조절</label>
+        <div class="row"><label>깊이 강도</label><span class="val" id="vDepth">0.35</span></div>
+        <input type="range" id="depth" min="0" max="1" step="0.01" value="0.35" />
+        <div class="row"><label>표면 부드럽게</label><span class="val" id="vSmooth">2</span></div>
+        <input type="range" id="smooth" min="0" max="6" step="1" value="2" />
+        <div class="row"><label>가장자리 유지</label><span class="val" id="vEdge">0.5</span></div>
+        <input type="range" id="edge" min="0" max="1" step="0.01" value="0.5" />
+        <div class="row"><label>메시 해상도</label><span class="val" id="vRes">400</span></div>
+        <input type="range" id="res" min="120" max="700" step="20" value="400" />
+        <label class="toggle"><input type="checkbox" id="invert" /><span class="sw"></span> 깊이 반전</label>
+      </div>
+
+      <!-- 3. Look -->
+      <div class="group">
+        <label class="title">3 · 라이팅 & 재질</label>
+        <div class="field"><label>렌더 모드</label>
+          <select id="mode">
+            <option value="textured">텍스처 입체 (사진)</option>
+            <option value="relief">라이팅 부조 (음영)</option>
+            <option value="depthmap">깊이맵 미리보기</option>
+            <option value="wire">와이어프레임</option>
+          </select>
+        </div>
+        <div class="row"><label>조명 세기</label><span class="val" id="vLight">1.0</span></div>
+        <input type="range" id="light" min="0" max="2.5" step="0.05" value="1.0" />
+        <div class="row"><label>광택</label><span class="val" id="vShine">0.2</span></div>
+        <input type="range" id="shine" min="0" max="1" step="0.01" value="0.2" />
+        <div class="field"><label>배경</label>
+          <select id="bg">
+            <option value="studio">스튜디오 (그라디언트)</option>
+            <option value="dark">다크</option>
+            <option value="light">라이트</option>
+            <option value="transparent">투명</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 4. Motion + export -->
+      <div class="group">
+        <label class="title">4 · 동작 & 내보내기</label>
+        <label class="toggle"><input type="checkbox" id="rotate" /><span class="sw"></span> 자동 회전</label>
+        <label class="toggle"><input type="checkbox" id="parallax" checked /><span class="sw"></span> 마우스 시차(패럴랙스)</label>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn primary" id="shot">PNG 저장</button>
+          <button class="btn ghost" id="reset">시점 초기화</button>
+        </div>
+        <div class="hint">드래그=회전 · 휠=줌 · 우클릭 드래그=이동. 완벽한 전방위 3D는 물리적으로 불가능하므로, 정면 기준 자연스러운 입체 범위 내에서 최상의 품질을 냅니다.</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ STAGE ============ -->
+  <main id="stage">
+    <div id="canvas-wrap"></div>
+    <div class="mini">
+      <button id="menuBtn" title="패널">☰</button>
+      <button id="fitBtn" title="화면 맞춤">⤢</button>
+    </div>
+    <div id="empty">
+      <div class="ic">🖼️→🧊</div>
+      <h2>이미지를 불러오면 3D로 세워집니다</h2>
+      <p>왼쪽 상단에서 사진을 업로드하세요</p>
+    </div>
+    <div id="loading"><div class="box"><div class="spinner"></div><p id="loadTxt">깊이 계산 중…</p></div></div>
+    <div id="badge">Depth3D · WebGL</div>
+  </main>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.161.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.161.0/examples/jsm/"
+}}
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
