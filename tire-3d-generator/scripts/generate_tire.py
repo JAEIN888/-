@@ -78,13 +78,19 @@ def tire_profile(d, groove_zs_frac, groove_hw, groove_dp):
     r_sw = rb + (Ro - rb) * 0.594  # ≈398
     r_mid = rb + (Ro - rb) * 0.352  # ≈352
     r_sh = Ro - Ro * 0.0295         # 숄더
+    # 크라운 해상도를 높이고, 원주 그루브를 '납작한 바닥 + 가파른 벽'의 사다리꼴로
+    # 파서 눈에 확 들어오게 한다(둥근 홈은 흐릿해 보임).
     crown = []
-    for z in np.linspace(Z_TREAD, -Z_TREAD, 140):
+    for z in np.linspace(Z_TREAD, -Z_TREAD, 300):
         r = Ro - Ro * 0.0126 * (z / Z_TREAD) ** 2
         for gzf in groove_zs_frac:
             gz = gzf * Z_TREAD
-            if abs(z - gz) < groove_hw:
-                r -= groove_dp * math.cos((z - gz) / groove_hw * math.pi / 2) ** 2
+            dd = abs(z - gz)
+            if dd < groove_hw:
+                if dd < groove_hw * 0.62:          # 평평한 바닥
+                    r -= groove_dp
+                else:                               # 가파른 벽
+                    r -= groove_dp * (1.0 - (dd - groove_hw * 0.62) / (groove_hw * 0.38))
         crown.append((r, z))
     right = [(r_sh, Z_TREAD + 4), (r_sw, Z_SW), (r_mid, (Z_SW + Z_BEAD) / 2),
              (rb + 16, Z_BEAD + 4), (rb, Z_BEAD)]
