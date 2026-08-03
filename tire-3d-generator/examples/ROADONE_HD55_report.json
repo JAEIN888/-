@@ -1,0 +1,37 @@
+{
+  "spec": {
+    "size": "315/60R22.5",
+    "section_w": 315.0,
+    "aspect": 0.6,
+    "rim_in": 22.5,
+    "rim_d": 571.5,
+    "sidewall_h": 189.0,
+    "outer_d": 949.5,
+    "Ro": 474.75,
+    "rb": 285.75,
+    "HW": 157.5
+  },
+  "verify": {
+    "is_volume": true,
+    "watertight": true,
+    "body_count": 1,
+    "faces": 156124,
+    "bbox_mm": [
+      949.44,
+      949.44,
+      315.0
+    ],
+    "volume_cm3": 125078.31
+  },
+  "params": {
+    "size": "315/60R22.5",
+    "brand": "ROADONE",
+    "model": "HD55",
+    "tread": "drive",
+    "wheel": "steel",
+    "no_sidewall_text": false,
+    "seg": 280,
+    "scale": 1.0,
+    "out": "/tmp/out/ROADONE_HD55.stl"
+  }
+}
