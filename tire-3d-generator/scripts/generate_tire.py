@@ -270,10 +270,21 @@ def emboss_text(mesh, d, lines, seg, emboss_h=None, depth_engrave=False):
             glyph_meshes.append(prism)
     if not glyph_meshes:
         return mesh
-    text_mesh = trimesh.boolean.union(glyph_meshes, engine='manifold')
-    if depth_engrave:
-        return trimesh.boolean.difference([mesh, text_mesh], engine='manifold')
-    return trimesh.boolean.union([mesh, text_mesh], engine='manifold')
+    # 글자끼리 닿아 불리언이 깨지는 경우를 대비해 하나씩 안전하게 결합(실패한 글자는 건너뜀).
+    result = mesh
+    for prism in glyph_meshes:
+        if not prism.is_volume:
+            prism.merge_vertices(); prism.fix_normals()
+            if not prism.is_volume:
+                continue
+        try:
+            if depth_engrave:
+                result = trimesh.boolean.difference([result, prism], engine='manifold')
+            else:
+                result = trimesh.boolean.union([result, prism], engine='manifold')
+        except Exception:
+            continue
+    return result
 
 
 def default_sidewall_lines(d, brand, model):
