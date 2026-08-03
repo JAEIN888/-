@@ -101,28 +101,65 @@ def tire_profile(d, groove_zs_frac, groove_hw, groove_dp):
     return prof, Z_TREAD, Z_SW, Z_BEAD
 
 
+# 트레드 패턴 스펙 — 실제 ROADONE 패턴의 성격을 타입별로 재현.
+#   grooves : 원주 그루브 위치(Z_TREAD 비율). 세로 홈 → 열(rib/column) 형성.
+#   ghw/gdp : 그루브 반폭(HW비율)/깊이(Ro비율).
+#   lugs    : 횡방향 러그(블록) 절삭 밴드 목록. 각 밴드:
+#             n=개수, w=홈폭(Ro비율), depth=깊이(Ro비율),
+#             z=[z0,z1] 절삭 축방향 대역(Z_TREAD 비율), tilt=기울기(도, 셰브론).
 TREAD_PRESETS = {
-    # (원주그루브 위치[Z_TREAD 비율], 그루브반폭[HW비율], 그루브깊이[Ro비율], 횡러그수, 러그깊이[Ro비율])
-    "drive":   ([-0.62, -0.28, 0.28, 0.62], 0.076, 0.042, 72, 0.034),
-    "highway": ([-0.72, -0.36, 0.0, 0.36, 0.72], 0.055, 0.036, 0, 0.0),
-    "block":   ([-0.55, 0.0, 0.55], 0.09, 0.05, 90, 0.045),
-    "smooth":  ([], 0.0, 0.0, 0, 0.0),
+    # HF31 — 스티어/하이웨이 리브: 곧은 세로 홈 5줄, 횡러그 없음(매끈 직선형).
+    "hf31": dict(grooves=[-0.72, -0.36, 0.36, 0.72], ghw=0.05, gdp=0.05, lugs=[]),
+    # RD35 — 드라이브 클로즈드 블록: 세로 홈 5줄 + 곧은 횡홈으로 사각 블록.
+    "rd35": dict(grooves=[-0.66, -0.33, 0.33, 0.66], ghw=0.052, gdp=0.044,
+                 lugs=[dict(n=58, w=0.015, depth=0.044, z=[-0.74, 0.74], tilt=0)]),
+    # GD58 — 온/오프 오픈 러그: 넓고 깊은 홈 + V자 셰브론 센터 + 열린 숄더 블록.
+    "gd58": dict(grooves=[-0.5, 0.5], ghw=0.05, gdp=0.052,
+                 lugs=[dict(n=28, w=0.032, depth=0.062, z=[0.03, 0.6], tilt=28),
+                       dict(n=28, w=0.032, depth=0.062, z=[-0.6, -0.03], tilt=-28),
+                       dict(n=28, w=0.045, depth=0.062, z=[0.58, 1.02], tilt=0),
+                       dict(n=28, w=0.045, depth=0.062, z=[-1.02, -0.58], tilt=0)]),
+    "smooth": dict(grooves=[], ghw=0.0, gdp=0.0, lugs=[]),
 }
+# 별칭
+TREAD_PRESETS["drive"] = TREAD_PRESETS["rd35"]
+TREAD_PRESETS["highway"] = TREAD_PRESETS["hf31"]
+TREAD_PRESETS["block"] = TREAD_PRESETS["rd35"]
+TREAD_PRESETS["lug"] = TREAD_PRESETS["gd58"]
 
 
-def lateral_cutters(d, Z_TREAD, n_blocks, depth):
-    if n_blocks <= 0 or depth <= 0:
-        return []
+def lug_cutters(d, Z_TREAD, lug):
+    """한 러그 밴드의 절삭 커터 배열. tilt로 셰브론, z대역으로 위치 지정."""
     Ro = d["Ro"]
-    box = trimesh.creation.box(extents=[depth * 2 + Ro * 0.05, Ro * 0.012, Z_TREAD * 2 + 10])
+    n = lug["n"]
+    if n <= 0:
+        return []
+    z0, z1 = lug["z"][0] * Z_TREAD, lug["z"][1] * Z_TREAD
+    zc, zl = (z0 + z1) / 2, abs(z1 - z0) + Ro * 0.01
+    depth = lug["depth"] * Ro
+    w = lug["w"] * Ro
+    inner, outer = Ro - depth, Ro + Ro * 0.05
+    rad_len = outer - inner
+    Rc = (inner + outer) / 2
+    tilt = math.radians(lug.get("tilt", 0))
     T = trimesh.transformations
+    base = trimesh.creation.box(extents=[rad_len, w, zl])
     cutters = []
-    for k in range(n_blocks):
-        th = 2 * math.pi * k / n_blocks
-        c = box.copy()
+    for k in range(n):
+        th = 2 * math.pi * k / n
+        c = base.copy()
+        if tilt:
+            c.apply_transform(T.rotation_matrix(tilt, [1, 0, 0]))  # 반경축 기준 기울임 → 대각(셰브론)
         c.apply_transform(T.rotation_matrix(th, [0, 0, 1]))
-        c.apply_translation([(Ro + depth) * math.cos(th), (Ro + depth) * math.sin(th), 0])
+        c.apply_translation([Rc * math.cos(th), Rc * math.sin(th), zc])
         cutters.append(c)
+    return cutters
+
+
+def all_lug_cutters(d, Z_TREAD, spec):
+    cutters = []
+    for lug in spec.get("lugs", []):
+        cutters += lug_cutters(d, Z_TREAD, lug)
     return cutters
 
 
@@ -322,16 +359,16 @@ def cleanup(m):
 def build(size, brand="", model="", tread="drive", wheel="steel",
           sidewall_text=True, seg=320, scale=1.0):
     d = parse_size(size)
-    gz, ghw_f, gdp_f, nblk, lugdp_f = TREAD_PRESETS.get(tread, TREAD_PRESETS["drive"])
-    ghw = ghw_f * d["HW"]
-    gdp = gdp_f * d["Ro"]
-    lugdp = lugdp_f * d["Ro"]
+    spec = TREAD_PRESETS.get(tread, TREAD_PRESETS["rd35"])
+    ghw = spec["ghw"] * d["HW"]
+    gdp = spec["gdp"] * d["Ro"]
     print(f"[1/5] 타이어 단면 생성 ({size}, 외경 {d['outer_d']:.0f}mm)…")
-    prof, Z_TREAD, Z_SW, Z_BEAD = tire_profile(d, gz, ghw, gdp)
+    prof, Z_TREAD, Z_SW, Z_BEAD = tire_profile(d, spec["grooves"], ghw, gdp)
     tire = revolve(prof, seg)
-    if nblk > 0:
-        print("[2/5] 트레드 러그 절삭…")
-        tire = trimesh.boolean.difference([tire] + lateral_cutters(d, Z_TREAD, nblk, lugdp), engine='manifold')
+    cutters = all_lug_cutters(d, Z_TREAD, spec)
+    if cutters:
+        print(f"[2/5] 트레드 러그 절삭 ({len(cutters)}개)…")
+        tire = trimesh.boolean.difference([tire] + cutters, engine='manifold')
     print(f"[3/5] {wheel} 휠 생성…")
     wh = steel_wheel(d, seg) if wheel == "steel" else spoke_wheel(d, seg)
     print("[4/5] 결합…")
@@ -361,7 +398,7 @@ def build_args():
     ap.add_argument("--size", required=True, help="예: 315/60R22.5")
     ap.add_argument("--brand", default="")
     ap.add_argument("--model", default="")
-    ap.add_argument("--tread", default="drive", choices=list(TREAD_PRESETS))
+    ap.add_argument("--tread", default="rd35", choices=sorted(TREAD_PRESETS))
     ap.add_argument("--wheel", default="steel", choices=["steel", "spoke"])
     ap.add_argument("--no-sidewall-text", action="store_true")
     ap.add_argument("--seg", type=int, default=320)
