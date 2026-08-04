@@ -1,0 +1,70 @@
+{
+  "spec": {
+    "size": "315/60R22.5",
+    "section_w": 315.0,
+    "aspect": 0.6,
+    "rim_in": 22.5,
+    "rim_d": 571.5,
+    "sidewall_h": 189.0,
+    "outer_d": 949.5,
+    "Ro": 474.75,
+    "rb": 285.75,
+    "HW": 157.5,
+    "pattern": "ca10",
+    "pattern_meta": {
+      "display_name": "CA10",
+      "pitches": 50,
+      "tread_width_over_od": 0.2486,
+      "groove_depth_mm": 16.0,
+      "land_ratio": 0.556,
+      "tile": "tile_64x352_16bit.png",
+      "tile_px": [
+        64,
+        352
+      ],
+      "pitch_over_tread_width": 0.18181818181818182,
+      "projection": "perspective",
+      "source": "ca10_source.png",
+      "source_px": [
+        490,
+        1200
+      ],
+      "seam_max_dh": 0.2671,
+      "interior_max_dh": 0.3487,
+      "ncc_1pitch": 0.822,
+      "ncc_multi": 0.619,
+      "confidence": {
+        "pitches": "MEASURED",
+        "tread_width": "ASSUMED",
+        "depth": "ESTIMATE — 실측값으로 교체 권장"
+      }
+    }
+  },
+  "verify": {
+    "is_volume": true,
+    "watertight": true,
+    "body_count": 1,
+    "faces": 1060888,
+    "bbox_mm": [
+      189.9,
+      189.9,
+      58.41
+    ],
+    "volume_cm3": 1035.57
+  },
+  "params": {
+    "size": "315/60R22.5",
+    "brand": "ROADONE",
+    "model": "CA10",
+    "tread": "ca10",
+    "wheel": "steel",
+    "no_sidewall_text": false,
+    "seg": 320,
+    "scale": 0.2,
+    "out": "../models/ROADONE_CA10.stl",
+    "depth_mm": null,
+    "purpose": "display",
+    "hm_seg_per_pitch": 24,
+    "list_patterns": false
+  }
+}
