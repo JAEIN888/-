@@ -1,0 +1,6 @@
+# heavy, regenerable build outputs — regenerate with scripts/generate_tire.py
+models/*
+!models/README.md
+*_viewer.html
+__pycache__/
+*.pyc

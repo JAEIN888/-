@@ -1,0 +1,23 @@
+{
+  "display_name": "TRH302",
+  "family": "highway drive rib",
+  "pitches": 57,
+  "tread_width_over_od": 0.25,
+  "groove_depth_mm": 16.0,
+  "land_ratio": 0.677,
+  "source": "field photo 960x960",
+  "projection": "oblique hand-held",
+  "confidence": {
+    "pitches": "ASSUMED TW/OD=0.25, range 55-59",
+    "tread_width": "ASSUMED",
+    "depth": "ESTIMATE"
+  },
+  "tile": "tile_200x902_16bit.png",
+  "tile_px": [
+    200,
+    902
+  ],
+  "pitch_over_tread_width": 0.22172949002217296,
+  "seam_max_dh": 0.1518,
+  "interior_max_dh": 0.359
+}

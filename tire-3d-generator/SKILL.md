@@ -45,18 +45,50 @@ Gather from the user, using sensible defaults when they don't care:
 | Tire size | `--size` | required | e.g. `315/60R22.5`. Parsed to real mm dimensions. |
 | Brand text | `--brand` | none | Embossed on sidewall, e.g. `ROADONE`. |
 | Model text | `--model` | none | Embossed at the bottom, e.g. `HD55`. |
-| Tread pattern | `--tread` | `drive` | `drive` / `highway` / `block` / `smooth`. |
+| Tread pattern | `--tread` | `rd35` | **등록된 실제 패턴** (`gd58`/`hd55`/`trh302` …) 또는 파라메트릭 프리셋 (`drive`/`highway`/`block`/`smooth`). `--list-patterns` 로 확인. |
+| Groove depth | `--depth-mm` | 패턴 등록값 | 실측 신품 트레드 깊이가 있으면 지정. |
+| Purpose | `--for` | `display` | `casting` = 실리콘 몰드용으로 슬릿·각인을 축척 보정. |
+| Tread resolution | `--hm-seg-per-pitch` | `24` | 하이트맵 모드 원주 분할/피치. 24=미니어처, 64=고해상. |
 | Wheel style | `--wheel` | `steel` | `steel` (disc, 10 bolt + 5 vent holes) or `spoke`. |
 | Output scale | `--scale` | `1.0` | Real size is in mm; miniature e.g. `0.08`. |
 | No lettering | `--no-sidewall-text` | off | Skip sidewall emboss. |
 
 Only the size is strictly required. If the user gives a brand/model, emboss it; otherwise skip.
 
+### 1.5 실제 패턴을 쓸지 결정 (중요)
+
+`--list-patterns` 로 등록된 패턴을 먼저 확인한다. 등록돼 있으면 **반드시 그쪽을 쓴다** —
+파라메트릭 프리셋은 박스 근사라 HF31과 HF01을 구분할 수 없다. 등록된 패턴은 실제 트레드
+사진을 계측해 만든 하이트맵이라 사이프까지 재현된다.
+
+```bash
+python scripts/generate_tire.py --list-patterns
+# <Pattern gd58  34 pitches  TW/OD 0.2419  depth 20.0mm>
+# <Pattern hd55  47 pitches  TW/OD 0.2924  depth 15.5mm>
+```
+
+사용자가 원하는 패턴이 목록에 없으면 **평면 트레드 사진을 요청**하고 등록한다.
+
+```bash
+python scripts/extract_pattern.py tread.jpg --name hf31 --display HF31 \
+    --grooves 5 --depth-mm 16
+```
+
+사진 요구조건 — **트레드 폭 1500px 이상, 정면(수직) 촬영, 고른 조명.**
+해상도가 낮으면 사이프가 점선으로 끊긴다. 흙·마킹은 자동 제거되니 신경 쓰지 않아도 된다.
+등록 후 `patterns/<name>/pattern.json` 의 `confidence` 블록을 읽고, `ESTIMATE`/`ASSUMED`
+항목은 사용자에게 그대로 알려줄 것. 특히 **홈 깊이는 사진으로 잴 수 없다.**
+
 ### 2. Generate the model
 
 ```bash
+# 실제 패턴 + 판촉물 미니어처(1:5)
 python scripts/generate_tire.py --size 315/60R22.5 --brand ROADONE --model HD55 \
-    --tread drive --wheel steel --out ROADONE_HD55.stl
+    --tread hd55 --wheel steel --scale 0.20 --out ROADONE_HD55.stl
+
+# 실리콘 몰드용 (슬릿·각인이 모델 크기 기준으로 자동 보정됨)
+python scripts/generate_tire.py --size 315/60R22.5 --brand ROADONE --model HD55 \
+    --tread hd55 --scale 0.20 --for casting --out HD55_cast.stl
 ```
 
 This writes `ROADONE_HD55.stl`, `ROADONE_HD55.obj`, and `ROADONE_HD55_report.json`
@@ -64,8 +96,12 @@ This writes `ROADONE_HD55.stl`, `ROADONE_HD55.obj`, and `ROADONE_HD55_report.jso
 `watertight: true`, `body_count: 1`. If `is_volume` is false, tell the user and re-run
 (usually a coincident-surface edge case — nudging `--seg` helps).
 
-Higher `--seg` (e.g. 360) = smoother revolve but slower booleans; 240–320 is a good default.
-Sidewall lettering adds a raycast-place-and-union step per glyph (tens of seconds) — expected.
+하이트맵 모드에서는 `--seg` 대신 `--hm-seg-per-pitch` 가 트레드 해상도를 정한다
+(24 = 미니어처, 64 = 고해상). 사이드월은 글리프 불리언이 아니라 변위로 새기므로
+빠르다 — 1:5 미니어처 전체가 약 25초.
+
+파라메트릭 프리셋 모드에서는 기존대로 `--seg` 240–320이 적당하고,
+사이드월 각인은 글리프마다 레이캐스트+유니온이라 수십 초 걸린다.
 
 ### 3. Make the browser preview
 
@@ -84,6 +120,16 @@ Give the user the **STL** (for slicer/print/mold), the **OBJ** (for editing/text
 the **viewer HTML** (for a quick look). If a file-delivery tool is available, send all three.
 State the verified facts plainly: watertight single solid, real-mm bounding box, and — if scaled —
 the miniature size. Mention they can rescale in their slicer.
+
+## 판촉물 미니어처 기본값 (이 스킬의 주 용도)
+
+목표는 **브랜드 인식 + 패턴 구분**이지 규격 정확도가 아니다. 기본으로 이렇게 간다.
+
+- `--scale 0.20` (외경 약 190 mm) 또는 `0.125` (약 119 mm)
+- 등록된 실제 패턴 사용, `--wheel steel`
+- 사이드월 각인 켜기 — **ROADONE 시그니처가 완성품에서 읽혀야 한다.**
+  각인 깊이는 모델 크기 기준 0.5 mm가 되도록 축척에 맞춰 자동으로 잡힌다.
+  절대 원본 비율 그대로 축소하지 말 것 (1:5에서 0.2 mm가 되어 안 보인다).
 
 ## Tuning sidewall lettering
 
@@ -105,4 +151,14 @@ raycast), so it follows the sidewall bulge. Keep glyphs from overlapping neighbo
 - The final mesh is verified with `is_volume` (watertight + consistent winding + positive volume)
   **after an STL round-trip**, which is the real bar for printing/molding.
 
-See `references/tire_specs.md` for size-code parsing, tread/wheel option details, and mold tips.
+## 검증에서 확인할 것
+
+`_report.json` 에서 `is_volume: true`, `watertight: true`, `body_count: 1` 세 개를 반드시 확인하고
+사용자에게 그대로 전달한다. 하이트맵 모드는 불리언이 아니라 변위라 위상이 깨지지 않으며,
+휠 결합 불리언 한 번만 쓴다.
+
+## 참고 문서
+
+- `references/heightmap_pipeline.md` — 하이트맵 계측 원리, 사진 요구조건, 정확도 한계,
+  가변 피치, 실리콘 캐스팅 보정, watertight가 유지되는 이유
+- `references/tire_specs.md` — 규격 코드 파싱, 트레드/휠 옵션, 몰드 팁

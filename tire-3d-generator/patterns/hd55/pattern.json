@@ -1,0 +1,25 @@
+{
+  "display_name": "HD55",
+  "family": "highway drive rib",
+  "pitches": 47,
+  "tread_width_over_od": 0.2924,
+  "groove_depth_mm": 15.5,
+  "land_ratio": 0.74,
+  "source": "factory front-on render 8000x6000",
+  "projection": "orthographic (verified)",
+  "size_hint": "315/60R22.5",
+  "service": "152/148L 18PR",
+  "confidence": {
+    "pitches": "MEASURED (4-pitch NCC, N=47.00)",
+    "tread_width": "MEASURED",
+    "depth": "ESTIMATE"
+  },
+  "tile": "tile_384x1680_16bit.png",
+  "tile_px": [
+    384,
+    1680
+  ],
+  "pitch_over_tread_width": 0.22857142857142856,
+  "seam_max_dh": 0.2337,
+  "interior_max_dh": 0.2464
+}

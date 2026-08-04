@@ -1,0 +1,23 @@
+{
+  "display_name": "GD58",
+  "family": "on/off mixed-service lug",
+  "pitches": 34,
+  "tread_width_over_od": 0.2419,
+  "groove_depth_mm": 20.0,
+  "land_ratio": 0.666,
+  "source": "factory front-on render 475x1200",
+  "projection": "near-orthographic",
+  "confidence": {
+    "pitches": "fit, +-1",
+    "tread_width": "measured",
+    "depth": "ESTIMATE"
+  },
+  "tile": "tile_256x670_16bit.png",
+  "tile_px": [
+    256,
+    670
+  ],
+  "pitch_over_tread_width": 0.382089552238806,
+  "seam_max_dh": 0.0805,
+  "interior_max_dh": 0.1382
+}

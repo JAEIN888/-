@@ -19,6 +19,11 @@ import argparse, json, math, os, sys
 import numpy as np
 import trimesh
 
+try:
+    import tread_heightmap as HM          # height-map tread engine (real patterns)
+except Exception:                          # pragma: no cover
+    HM = None
+
 
 # ----------------------------- 규격 파싱 -----------------------------
 def parse_size(size):
@@ -358,8 +363,48 @@ def cleanup(m):
 
 # ----------------------------- build -----------------------------
 def build(size, brand="", model="", tread="drive", wheel="steel",
-          sidewall_text=True, seg=320, scale=1.0):
+          sidewall_text=True, seg=320, scale=1.0,
+          depth_mm=None, hm_seg_per_pitch=24, purpose="display",
+          hm_tread=220, hm_side=90):
     d = parse_size(size)
+
+    # ---------------- height-map mode (real photographed pattern) ----------
+    if HM is not None and tread in HM.list_patterns():
+        pat = HM.load_pattern(tread)
+        print(f"[1/4] 하이트맵 패턴 '{pat.display_name}' 로드 "
+              f"({pat.pitches} 피치/회전, TW/OD {pat.tread_width_over_od:.4f})")
+        height = None
+        if purpose == "casting":
+            print(f"[--] 실리콘 캐스팅 보정 (축척 {scale:g}) — 슬릿 폭·깊이 재계산")
+            height = HM.for_casting(pat, scale=scale, od_mm=d["outer_d"])
+        relief = mmpp = None
+        if sidewall_text and (brand or model):
+            import sidewall_relief as SR
+            relief, mmpp = SR.build(R_out=d["Ro"], brand=brand or "",
+                                    pattern=model or "", tyre_size=size,
+                                    r_min=d["rb"] + 0.06 * d["Ro"])
+        # the ROADONE signature must stay legible ON THE FINISHED MODEL,
+        # so the relief is specified at model scale and divided by the scale
+        want = 0.55 if purpose == "casting" else 0.50
+        emb = max(d["Ro"] * 0.0020, want / max(scale, 1e-6))
+        print(f"[2/4] 크라운 각인 + 사이드월 양각 (원주 분할 {pat.pitches*hm_seg_per_pitch})")
+        tire = HM.heightmap_tire(d, pat, seg=pat.pitches * hm_seg_per_pitch,
+                                 depth_mm=depth_mm, height=height,
+                                 n_tread=hm_tread, n_should=28, n_side=hm_side,
+                                 sidewall_relief=relief, sw_mm_per_px=mmpp,
+                                 sw_emboss_mm=emb)
+        print(f"[3/4] {wheel} 휠 생성 및 결합…")
+        wh = steel_wheel(d, min(seg, 240)) if wheel == "steel" else spoke_wheel(d, min(seg, 240))
+        model_mesh = trimesh.boolean.union([tire, wh], engine="manifold")
+        model_mesh = cleanup(model_mesh)
+        model_mesh.apply_translation(-model_mesh.center_mass)
+        if scale != 1.0:
+            model_mesh.apply_scale(scale)
+        print("[4/4] 완료")
+        d = dict(d); d["pattern"] = pat.name; d["pattern_meta"] = pat.meta
+        return model_mesh, d
+
+    # ---------------- parametric preset mode (original) --------------------
     spec = TREAD_PRESETS.get(tread, TREAD_PRESETS["rd35"])
     ghw = spec["ghw"] * d["HW"]
     gdp = spec["gdp"] * d["Ro"]
@@ -396,22 +441,41 @@ def verify(m):
 
 def build_args():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--size", required=True, help="예: 315/60R22.5")
+    ap.add_argument("--size", default="315/60R22.5", help="예: 315/60R22.5")
     ap.add_argument("--brand", default="")
     ap.add_argument("--model", default="")
-    ap.add_argument("--tread", default="rd35", choices=sorted(TREAD_PRESETS))
+    hm_names = HM.list_patterns() if HM else []
+    ap.add_argument("--tread", default="rd35",
+                    choices=sorted(set(TREAD_PRESETS) | set(hm_names)),
+                    help="파라메트릭 프리셋 또는 등록된 하이트맵 패턴 (%s)"
+                         % (", ".join(hm_names) or "없음"))
     ap.add_argument("--wheel", default="steel", choices=["steel", "spoke"])
     ap.add_argument("--no-sidewall-text", action="store_true")
     ap.add_argument("--seg", type=int, default=320)
     ap.add_argument("--scale", type=float, default=1.0, help="미니어처: 예 0.08")
     ap.add_argument("--out", default="tire.stl")
+    ap.add_argument("--depth-mm", type=float, default=None,
+                    help="홈 깊이(mm) 강제 지정. 미지정 시 패턴 등록값")
+    ap.add_argument("--for", dest="purpose", default="display",
+                    choices=["display", "casting"],
+                    help="casting: 실리콘 몰드용으로 슬릿 폭·깊이·구배 재계산")
+    ap.add_argument("--hm-seg-per-pitch", type=int, default=24,
+                    help="하이트맵 모드 원주 분할/피치 (24=미니어처, 64=고해상)")
+    ap.add_argument("--list-patterns", action="store_true",
+                    help="등록된 하이트맵 패턴 목록 출력 후 종료")
     return ap
 
 
 def main():
     a = build_args().parse_args()
+    if getattr(a, "list_patterns", False):
+        for n in (HM.list_patterns() if HM else []):
+            print(HM.load_pattern(n))
+        return
     m, d = build(a.size, a.brand, a.model, a.tread, a.wheel,
-                 not a.no_sidewall_text, a.seg, a.scale)
+                 not a.no_sidewall_text, a.seg, a.scale,
+                 depth_mm=a.depth_mm, hm_seg_per_pitch=a.hm_seg_per_pitch,
+                 purpose=a.purpose)
     rep = verify(m)
     m.export(a.out)
     base = os.path.splitext(a.out)[0]

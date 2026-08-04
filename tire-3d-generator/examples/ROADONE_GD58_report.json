@@ -1,0 +1,65 @@
+{
+  "spec": {
+    "size": "315/60R22.5",
+    "section_w": 315.0,
+    "aspect": 0.6,
+    "rim_in": 22.5,
+    "rim_d": 571.5,
+    "sidewall_h": 189.0,
+    "outer_d": 949.5,
+    "Ro": 474.75,
+    "rb": 285.75,
+    "HW": 157.5,
+    "pattern": "gd58",
+    "pattern_meta": {
+      "display_name": "GD58",
+      "family": "on/off mixed-service lug",
+      "pitches": 34,
+      "tread_width_over_od": 0.2419,
+      "groove_depth_mm": 20.0,
+      "land_ratio": 0.666,
+      "source": "factory front-on render 475x1200",
+      "projection": "near-orthographic",
+      "confidence": {
+        "pitches": "fit, +-1",
+        "tread_width": "measured",
+        "depth": "ESTIMATE"
+      },
+      "tile": "tile_256x670_16bit.png",
+      "tile_px": [
+        256,
+        670
+      ],
+      "pitch_over_tread_width": 0.382089552238806,
+      "seam_max_dh": 0.0805,
+      "interior_max_dh": 0.1382
+    }
+  },
+  "verify": {
+    "is_volume": true,
+    "watertight": true,
+    "body_count": 1,
+    "faces": 725488,
+    "bbox_mm": [
+      189.9,
+      189.9,
+      57.88
+    ],
+    "volume_cm3": 1028.24
+  },
+  "params": {
+    "size": "315/60R22.5",
+    "brand": "ROADONE",
+    "model": "GD58",
+    "tread": "gd58",
+    "wheel": "steel",
+    "no_sidewall_text": false,
+    "seg": 320,
+    "scale": 0.2,
+    "out": "../models/ROADONE_GD58.stl",
+    "depth_mm": null,
+    "purpose": "display",
+    "hm_seg_per_pitch": 24,
+    "list_patterns": false
+  }
+}
