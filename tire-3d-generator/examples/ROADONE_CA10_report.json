@@ -1,26 +1,26 @@
 {
   "spec": {
-    "size": "315/60R22.5",
-    "section_w": 315.0,
-    "aspect": 0.6,
+    "size": "275/70R22.5",
+    "section_w": 275.0,
+    "aspect": 0.7,
     "rim_in": 22.5,
     "rim_d": 571.5,
-    "sidewall_h": 189.0,
-    "outer_d": 949.5,
-    "Ro": 474.75,
+    "sidewall_h": 192.5,
+    "outer_d": 956.5,
+    "Ro": 478.25,
     "rb": 285.75,
-    "HW": 157.5,
+    "HW": 137.5,
     "pattern": "ca10",
     "pattern_meta": {
       "display_name": "CA10",
       "pitches": 50,
       "tread_width_over_od": 0.2486,
-      "groove_depth_mm": 16.0,
-      "land_ratio": 0.556,
-      "tile": "tile_64x352_16bit.png",
+      "groove_depth_mm": 19.0,
+      "land_ratio": 0.549,
+      "tile": "tile_256x1408_16bit.png",
       "tile_px": [
-        64,
-        352
+        256,
+        1408
       ],
       "pitch_over_tread_width": 0.18181818181818182,
       "projection": "perspective",
@@ -29,14 +29,14 @@
         490,
         1200
       ],
-      "seam_max_dh": 0.2671,
-      "interior_max_dh": 0.3487,
+      "seam_max_dh": 0.0704,
+      "interior_max_dh": 0.0757,
       "ncc_1pitch": 0.822,
       "ncc_multi": 0.619,
       "confidence": {
         "pitches": "MEASURED",
         "tread_width": "ASSUMED",
-        "depth": "ESTIMATE — 실측값으로 교체 권장"
+        "depth": "USER"
       }
     }
   },
@@ -44,16 +44,16 @@
     "is_volume": true,
     "watertight": true,
     "body_count": 1,
-    "faces": 1060888,
+    "faces": 1412024,
     "bbox_mm": [
-      189.9,
-      189.9,
-      58.41
+      191.3,
+      191.3,
+      54.2
     ],
-    "volume_cm3": 1035.57
+    "volume_cm3": 979.37
   },
   "params": {
-    "size": "315/60R22.5",
+    "size": "275/70R22.5",
     "brand": "ROADONE",
     "model": "CA10",
     "tread": "ca10",
@@ -61,10 +61,10 @@
     "no_sidewall_text": false,
     "seg": 320,
     "scale": 0.2,
-    "out": "../models/ROADONE_CA10.stl",
+    "out": "../models/ROADONE_CA10_v2.stl",
     "depth_mm": null,
     "purpose": "display",
-    "hm_seg_per_pitch": 24,
+    "hm_seg_per_pitch": 32,
     "list_patterns": false
   }
 }
