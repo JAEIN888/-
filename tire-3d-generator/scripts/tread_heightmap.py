@@ -11,6 +11,7 @@ it drops straight into the same STL / mould / viewer pipeline.
 """
 import json, os
 import numpy as np
+import cv2
 import trimesh
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -137,8 +138,15 @@ def _profile(Ro, HW, rb, tread_w, n_tread, n_should, n_side,
 def heightmap_tire(d, pattern, seg=None, depth_mm=None, tread_w=None,
                    n_tread=440, n_should=44, n_side=70, taper_mm=None,
                    height=None, sidewall_relief=None, sw_mm_per_px=None,
-                   sw_emboss_mm=1.0, as_trimesh=True, bead_inset=None):
-    """d: dict from generate_tire.parse_size().  Returns a watertight trimesh."""
+                   sw_emboss_mm=1.0, as_trimesh=True, bead_inset=None,
+                   polish=0.0):
+    """d: dict from generate_tire.parse_size().  Returns a watertight trimesh.
+
+    polish>0 lightly 'sands' the tread: an anisotropic Gaussian on the height
+    field, stronger circumferentially (kills the stair-steps left by sampling
+    the tall tile at seg points/rev) and gentle laterally (keeps sipe/groove
+    walls crisp). polish is the circumferential sigma in tile rows.
+    """
     Ro, rb, HW = d["Ro"], d["rb"], d["HW"]
     tw = tread_w or pattern.tread_width_over_od * d["outer_d"]
     N = pattern.pitches
@@ -146,6 +154,14 @@ def heightmap_tire(d, pattern, seg=None, depth_mm=None, tread_w=None,
     seg = seg or N * 96
     taper_mm = taper_mm or 0.10 * tw
     hfield = pattern.h if height is None else height
+    if polish and polish > 0:
+        sy = float(polish)                 # circumferential (rows) — anti-alias
+        sx = max(0.5, 0.3 * float(polish)) # lateral — keep sipe walls crisp
+        pad = int(np.ceil(sy * 3)) + 1
+        hp = np.vstack([hfield[-pad:], hfield, hfield[:pad]])   # wrap in v (cyclic)
+        hp = cv2.GaussianBlur(hp.astype(np.float32), (0, 0),
+                              sigmaX=sx, sigmaY=sy, borderType=cv2.BORDER_REPLICATE)
+        hfield = np.clip(hp[pad:-pad], 0.0, 1.0)
     bead_inset = rb * 0.006 if bead_inset is None else bead_inset
 
     x, r, kind = _profile(Ro, HW, rb, tw, n_tread, n_should, n_side,

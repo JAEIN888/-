@@ -61,10 +61,11 @@
     "no_sidewall_text": false,
     "seg": 320,
     "scale": 0.2,
-    "out": "../models/ROADONE_CA10_v2.stl",
+    "out": "../models/ROADONE_CA10_polish.stl",
     "depth_mm": null,
     "purpose": "display",
     "hm_seg_per_pitch": 32,
-    "list_patterns": false
+    "list_patterns": false,
+    "polish": 3.5
   }
 }

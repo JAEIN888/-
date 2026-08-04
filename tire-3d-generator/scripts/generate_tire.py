@@ -365,7 +365,7 @@ def cleanup(m):
 def build(size, brand="", model="", tread="drive", wheel="steel",
           sidewall_text=True, seg=320, scale=1.0,
           depth_mm=None, hm_seg_per_pitch=24, purpose="display",
-          hm_tread=220, hm_side=90):
+          hm_tread=220, hm_side=90, polish=0.0):
     d = parse_size(size)
 
     # ---------------- height-map mode (real photographed pattern) ----------
@@ -392,7 +392,7 @@ def build(size, brand="", model="", tread="drive", wheel="steel",
                                  depth_mm=depth_mm, height=height,
                                  n_tread=hm_tread, n_should=28, n_side=hm_side,
                                  sidewall_relief=relief, sw_mm_per_px=mmpp,
-                                 sw_emboss_mm=emb)
+                                 sw_emboss_mm=emb, polish=polish)
         print(f"[3/4] {wheel} 휠 생성 및 결합…")
         wh = steel_wheel(d, min(seg, 240)) if wheel == "steel" else spoke_wheel(d, min(seg, 240))
         model_mesh = trimesh.boolean.union([tire, wh], engine="manifold")
@@ -463,6 +463,9 @@ def build_args():
                     help="하이트맵 모드 원주 분할/피치 (24=미니어처, 64=고해상)")
     ap.add_argument("--list-patterns", action="store_true",
                     help="등록된 하이트맵 패턴 목록 출력 후 종료")
+    ap.add_argument("--polish", type=float, default=0.0,
+                    help="트레드 표면 '사포질' 강도 = 원주방향 블러 시그마(타일 행). "
+                         "0=끄기, 3~4=권장 (계단·톱니 제거, 사이프는 유지)")
     return ap
 
 
@@ -475,7 +478,7 @@ def main():
     m, d = build(a.size, a.brand, a.model, a.tread, a.wheel,
                  not a.no_sidewall_text, a.seg, a.scale,
                  depth_mm=a.depth_mm, hm_seg_per_pitch=a.hm_seg_per_pitch,
-                 purpose=a.purpose)
+                 purpose=a.purpose, polish=a.polish)
     rep = verify(m)
     m.export(a.out)
     base = os.path.splitext(a.out)[0]
